@@ -1,0 +1,950 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Zeekr 7X Remote Climate</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+        :root {
+            --bg-primary: #0f1012;
+            --bg-card: #191b1f;
+            --bg-card-active: #26221e;
+            --accent: #e59a54;
+            --accent-glow: rgba(229, 154, 84, 0.25);
+            --blue-cool: #4da6ff;
+            --text-main: #f3f4f6;
+            --text-muted: #8b909a;
+            --border-subtle: rgba(255, 255, 255, 0.08);
+            --border-accent: rgba(229, 154, 84, 0.45);
+            --danger: #ef4444;
+            --success: #22c55e;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            -webkit-tap-highlight-color: transparent;
+            font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-primary);
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            padding: 12px 14px 20px;
+            user-select: none;
+        }
+
+        /* Верхняя панель статуса */
+        .top-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            margin-bottom: 10px;
+        }
+
+        .car-badge {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: var(--bg-card);
+            border: 1px solid var(--border-subtle);
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-weight: 600;
+            font-size: 13px;
+            letter-spacing: 0.4px;
+        }
+
+        .status-pill {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            background: rgba(34, 197, 94, 0.12);
+            border: 1px solid rgba(34, 197, 94, 0.3);
+            color: #4ade80;
+            padding: 5px 10px;
+            border-radius: 20px;
+            font-size: 11px;
+            font-weight: 500;
+        }
+
+        .status-dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: var(--success);
+            box-shadow: 0 0 8px var(--success);
+        }
+
+        .settings-btn {
+            background: var(--bg-card);
+            border: 1px solid var(--border-subtle);
+            color: var(--text-main);
+            padding: 6px 11px;
+            border-radius: 20px;
+            font-size: 12px;
+            cursor: pointer;
+        }
+
+        .hint-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 11px;
+            color: var(--text-muted);
+            margin-bottom: 12px;
+            padding: 0 2px;
+        }
+
+        .telemetry-mini {
+            color: var(--accent);
+            font-weight: 500;
+        }
+
+        /* Основная сетка управления */
+        .main-grid {
+            display: grid;
+            grid-template-columns: 74px 1fr 78px;
+            gap: 10px;
+            align-items: stretch;
+            margin-bottom: 12px;
+        }
+
+        .side-col {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            justify-content: space-between;
+        }
+
+        .ctrl-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-subtle);
+            border-radius: 16px;
+            padding: 10px 6px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            cursor: pointer;
+            position: relative;
+            transition: all 0.18s ease;
+        }
+
+        .ctrl-card:active {
+            transform: scale(0.96);
+        }
+
+        .ctrl-card.active {
+            background: var(--bg-card-active);
+            border-color: var(--border-accent);
+            box-shadow: inset 0 0 14px var(--accent-glow);
+        }
+
+        .ctrl-card.cool-active {
+            background: rgba(77, 166, 255, 0.12);
+            border-color: rgba(77, 166, 255, 0.45);
+        }
+
+        .dot-ind {
+            position: absolute;
+            top: 7px;
+            right: 7px;
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: #4b5563;
+        }
+
+        .ctrl-card.active .dot-ind {
+            background: var(--accent);
+            box-shadow: 0 0 6px var(--accent);
+        }
+
+        .ctrl-icon {
+            font-size: 18px;
+            margin-bottom: 4px;
+        }
+
+        .ctrl-title {
+            font-size: 11px;
+            font-weight: 600;
+            color: var(--text-main);
+        }
+
+        .ctrl-sub {
+            font-size: 10px;
+            color: var(--danger);
+            margin-top: 2px;
+            font-weight: 500;
+        }
+
+        .ctrl-card.active .ctrl-sub {
+            color: var(--accent);
+        }
+
+        .ctrl-card.cool-active .ctrl-sub {
+            color: var(--blue-cool);
+        }
+
+        /* Регулятор температуры */
+        .temp-box {
+            background: var(--bg-card);
+            border: 1px solid var(--border-subtle);
+            border-radius: 18px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: space-between;
+            padding: 6px;
+            flex: 1;
+        }
+
+        .temp-btn {
+            width: 100%;
+            height: 36px;
+            background: rgba(255, 255, 255, 0.04);
+            border: none;
+            border-radius: 12px;
+            color: var(--text-main);
+            font-size: 20px;
+            font-weight: 500;
+            cursor: pointer;
+        }
+
+        .temp-btn:active {
+            background: rgba(229, 154, 84, 0.25);
+        }
+
+        .temp-display {
+            text-align: center;
+            padding: 8px 0;
+        }
+
+        .temp-val {
+            font-size: 21px;
+            font-weight: 700;
+            color: var(--text-main);
+        }
+
+        .temp-step {
+            font-size: 10px;
+            color: var(--text-muted);
+            margin-top: 2px;
+        }
+
+        /* Центральная интерактивная схема салона Zeekr 7X */
+        .cabin-stage {
+            background: radial-gradient(circle at 50% 45%, #23262d 0%, #121316 85%);
+            border: 1px solid var(--border-subtle);
+            border-radius: 22px;
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: space-between;
+            padding: 10px 6px;
+            overflow: hidden;
+        }
+
+        .mode-pill {
+            background: rgba(20, 21, 25, 0.85);
+            border: 1px solid var(--border-accent);
+            color: var(--accent);
+            font-size: 11px;
+            font-weight: 600;
+            padding: 4px 12px;
+            border-radius: 14px;
+            z-index: 2;
+            cursor: pointer;
+        }
+
+        .car-svg-wrap {
+            width: 100%;
+            max-width: 185px;
+            height: 295px;
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .cabin-temp-badge {
+            position: absolute;
+            top: 56%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(15, 16, 18, 0.88);
+            border: 1px solid var(--border-subtle);
+            padding: 4px 10px;
+            border-radius: 10px;
+            font-size: 13px;
+            font-weight: 700;
+            pointer-events: none;
+        }
+
+        /* Интерактивные зоны на схеме */
+        .hotspot {
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        .hotspot:hover {
+            opacity: 0.9;
+        }
+
+        /* Нижние пресеты */
+        .presets-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 8px;
+            margin-bottom: 10px;
+        }
+
+        .preset-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-subtle);
+            border-radius: 14px;
+            padding: 9px 4px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+
+        .preset-card:active {
+            transform: scale(0.95);
+        }
+
+        .preset-card.selected {
+            border-color: var(--accent);
+            background: var(--bg-card-active);
+        }
+
+        .preset-card.cool.selected {
+            border-color: var(--blue-cool);
+            background: rgba(77, 166, 255, 0.12);
+        }
+
+        .preset-name {
+            font-size: 11px;
+            font-weight: 700;
+            margin-bottom: 3px;
+        }
+
+        .preset-desc {
+            font-size: 9px;
+            color: var(--text-muted);
+            line-height: 1.2;
+        }
+
+        /* Лог / статус отправки */
+        .toast-bar {
+            background: var(--bg-card);
+            border: 1px solid var(--border-subtle);
+            border-radius: 12px;
+            padding: 8px 12px;
+            font-size: 11px;
+            color: var(--text-muted);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        /* Модальное окно настроек токена (для прямого API режима) */
+        .modal {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.8);
+            z-index: 50;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+        .modal.open {
+            display: flex;
+        }
+        .modal-card {
+            background: #1c1e24;
+            border: 1px solid var(--border-subtle);
+            border-radius: 18px;
+            padding: 18px;
+            width: 100%;
+            max-width: 360px;
+        }
+        .modal-card h3 {
+            font-size: 15px;
+            margin-bottom: 8px;
+        }
+        .modal-card p {
+            font-size: 12px;
+            color: var(--text-muted);
+            margin-bottom: 12px;
+            line-height: 1.4;
+        }
+        .modal-card input {
+            width: 100%;
+            background: #111215;
+            border: 1px solid var(--border-subtle);
+            color: #fff;
+            padding: 10px;
+            border-radius: 10px;
+            font-size: 12px;
+            margin-bottom: 10px;
+        }
+        .modal-actions {
+            display: flex;
+            gap: 8px;
+            justify-content: flex-end;
+        }
+        .btn-primary {
+            background: var(--accent);
+            color: #111;
+            border: none;
+            padding: 8px 14px;
+            border-radius: 10px;
+            font-weight: 700;
+            font-size: 12px;
+            cursor: pointer;
+        }
+        .btn-secondary {
+            background: transparent;
+            color: var(--text-muted);
+            border: 1px solid var(--border-subtle);
+            padding: 8px 12px;
+            border-radius: 10px;
+            font-size: 12px;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="top-bar">
+        <div class="car-badge">
+            <span>⚪ ZEEKR 7X</span>
+            <span style="color: var(--accent); font-size: 10px; border: 1px solid var(--border-accent); padding: 1px 6px; border-radius: 8px;">OS 6.3.3</span>
+        </div>
+        <div class="status-pill" id="connStatus">
+            <span class="status-dot"></span>
+            <span id="connText">На связи</span>
+        </div>
+        <button class="settings-btn" onclick="openSettings()">⚙ Бот</button>
+    </div>
+
+    <div class="hint-row">
+        <span>Нажимайте на руль, кресла или стёкла на схеме</span>
+        <span class="telemetry-mini" id="batInfo">🔋 --% · 12V --V</span>
+    </div>
+
+    <div class="main-grid">
+        <!-- Левая колонка -->
+        <div class="side-col">
+            <div class="ctrl-card" id="btnPower" onclick="togglePower()">
+                <span class="dot-ind"></span>
+                <div class="ctrl-icon">⏻</div>
+                <div class="ctrl-title">Климат</div>
+                <div class="ctrl-sub" id="lblPower">Выкл</div>
+            </div>
+
+            <div class="temp-box">
+                <button class="temp-btn" onclick="changeTemp(0.5)">+</button>
+                <div class="temp-display">
+                    <div class="temp-val" id="targetTemp">22°</div>
+                    <div class="temp-step">±0.5°</div>
+                </div>
+                <button class="temp-btn" onclick="changeTemp(-0.5)">−</button>
+            </div>
+
+            <div class="ctrl-card" id="btnPing" onclick="sendPing()">
+                <span class="dot-ind"></span>
+                <div class="ctrl-icon">🔄</div>
+                <div class="ctrl-title">Статус</div>
+                <div class="ctrl-sub" style="color: var(--text-muted);">Запрос</div>
+            </div>
+        </div>
+
+        <!-- Центральная 2.5D схема салона -->
+        <div class="cabin-stage">
+            <div class="mode-pill" id="seatModePill" onclick="toggleSeatMode()">
+                Кресла: Подогрев ⇄
+            </div>
+
+            <div class="car-svg-wrap">
+                <svg viewBox="0 0 200 340" width="100%" height="100%">
+                    <defs>
+                        <linearGradient id="carBody" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stop-color="#2c3038"/>
+                            <stop offset="50%" stop-color="#1b1d22"/>
+                            <stop offset="100%" stop-color="#262930"/>
+                        </linearGradient>
+                        <linearGradient id="glassGrad" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stop-color="#111317"/>
+                            <stop offset="100%" stop-color="#1d2026"/>
+                        </linearGradient>
+                    </defs>
+
+                    <!-- Кузов Zeekr 7X -->
+                    <rect x="26" y="14" width="148" height="312" rx="46" fill="url(#carBody)" stroke="#3e434d" stroke-width="2"/>
+                    <!-- Зеркала -->
+                    <path d="M26 95 L10 103 L12 114 L26 110 Z" fill="#2c3038" stroke="#3e434d"/>
+                    <path d="M174 95 L190 103 L188 114 L174 110 Z" fill="#2c3038" stroke="#3e434d"/>
+
+                    <!-- Салон -->
+                    <rect x="38" y="64" width="124" height="214" rx="26" fill="url(#glassGrad)" stroke="#2e323b" stroke-width="1.5"/>
+
+                    <!-- Лобовое стекло (Дефростер) -->
+                    <g class="hotspot" onclick="toggleDefrostFront()">
+                        <path d="M46 68 Q100 54 154 68 L146 96 Q100 88 54 96 Z" fill="#232730" stroke="#3c424e"/>
+                        <rect id="hsDefFront" x="80" y="66" width="40" height="22" rx="8" fill="#181a20" stroke="#4b5563"/>
+                        <text x="100" y="81" text-anchor="middle" font-size="11" fill="#e5e7eb">♨</text>
+                    </g>
+
+                    <!-- Руль -->
+                    <g class="hotspot" onclick="cycleSteering()">
+                        <circle id="hsSteering" cx="67" cy="116" r="14" fill="#181a20" stroke="#4b5563" stroke-width="1.5"/>
+                        <text id="txtSteering" x="67" y="120" text-anchor="middle" font-size="10" fill="#e5e7eb">⊕0</text>
+                    </g>
+
+                    <!-- Переднее левое кресло (FL - Водитель) -->
+                    <g class="hotspot" onclick="cycleSeat('fl')">
+                        <rect id="hsSeatFl" x="48" y="138" width="42" height="52" rx="11" fill="#22252c" stroke="#4b5563" stroke-width="1.5"/>
+                        <text x="69" y="160" text-anchor="middle" font-size="11" fill="#e5e7eb">💺</text>
+                        <text id="txtSeatFl" x="69" y="176" text-anchor="middle" font-size="10" font-weight="bold" fill="#9ca3af">0</text>
+                    </g>
+
+                    <!-- Переднее правое кресло (FR - Пассажир) -->
+                    <g class="hotspot" onclick="cycleSeat('fr')">
+                        <rect id="hsSeatFr" x="110" y="138" width="42" height="52" rx="11" fill="#22252c" stroke="#4b5563" stroke-width="1.5"/>
+                        <text x="131" y="160" text-anchor="middle" font-size="11" fill="#e5e7eb">💺</text>
+                        <text id="txtSeatFr" x="131" y="176" text-anchor="middle" font-size="10" font-weight="bold" fill="#9ca3af">0</text>
+                    </g>
+
+                    <!-- Заднее левое кресло (RL) -->
+                    <g class="hotspot" onclick="cycleSeat('rl')">
+                        <rect id="hsSeatRl" x="48" y="212" width="42" height="48" rx="11" fill="#22252c" stroke="#4b5563" stroke-width="1.5"/>
+                        <text x="69" y="233" text-anchor="middle" font-size="11" fill="#e5e7eb">💺</text>
+                        <text id="txtSeatRl" x="69" y="248" text-anchor="middle" font-size="10" font-weight="bold" fill="#9ca3af">0</text>
+                    </g>
+
+                    <!-- Заднее правое кресло (RR) -->
+                    <g class="hotspot" onclick="cycleSeat('rr')">
+                        <rect id="hsSeatRr" x="110" y="212" width="42" height="48" rx="11" fill="#22252c" stroke="#4b5563" stroke-width="1.5"/>
+                        <text x="131" y="233" text-anchor="middle" font-size="11" fill="#e5e7eb">💺</text>
+                        <text id="txtSeatRr" x="131" y="248" text-anchor="middle" font-size="10" font-weight="bold" fill="#9ca3af">0</text>
+                    </g>
+
+                    <!-- Заднее стекло -->
+                    <g class="hotspot" onclick="toggleDefrostRear()">
+                        <path d="M54 268 Q100 276 146 268 L138 292 Q100 298 62 292 Z" fill="#232730" stroke="#3c424e"/>
+                        <rect id="hsDefRear" x="80" y="271" width="40" height="20" rx="8" fill="#181a20" stroke="#4b5563"/>
+                        <text x="100" y="285" text-anchor="middle" font-size="10" fill="#e5e7eb">⊞</text>
+                    </g>
+                </svg>
+
+                <div class="cabin-temp-badge" id="cabinTempBadge">20.0°</div>
+            </div>
+
+            <div style="font-size: 10px; color: var(--text-muted);">Zeekr 7X Cabin Control</div>
+        </div>
+
+        <!-- Правая колонка -->
+        <div class="side-col">
+            <div class="ctrl-card" id="btnSeatsAll" onclick="toggleFrontSeatsQuick()">
+                <span class="dot-ind"></span>
+                <div class="ctrl-icon">💺</div>
+                <div class="ctrl-title">Кресла</div>
+                <div class="ctrl-sub" id="lblSeats">Выкл</div>
+            </div>
+
+            <div class="ctrl-card" id="btnSteering" onclick="cycleSteering()">
+                <span class="dot-ind"></span>
+                <div class="ctrl-icon">🎡</div>
+                <div class="ctrl-title">Руль</div>
+                <div class="ctrl-sub" id="lblSteering">Выкл</div>
+            </div>
+
+            <div class="ctrl-card" id="btnDefFront" onclick="toggleDefrostFront()">
+                <span class="dot-ind"></span>
+                <div class="ctrl-icon">♨️</div>
+                <div class="ctrl-title">Лобовое</div>
+                <div class="ctrl-sub" id="lblDefFront">Выкл</div>
+            </div>
+
+            <div class="ctrl-card" id="btnDefRear" onclick="toggleDefrostRear()">
+                <span class="dot-ind"></span>
+                <div class="ctrl-icon">🪟</div>
+                <div class="ctrl-title">Заднее</div>
+                <div class="ctrl-sub" id="lblDefRear">Выкл</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Пресеты -->
+    <div class="presets-grid">
+        <div class="preset-card" id="presetWinter" onclick="applyPreset('winter')">
+            <div class="preset-name">Зима 23°</div>
+            <div class="preset-desc">Руль 3 · Кресла 3</div>
+        </div>
+        <div class="preset-card" id="presetComfort" onclick="applyPreset('comfort')">
+            <div class="preset-name">Комфорт 21.5°</div>
+            <div class="preset-desc">Руль 1 · Кресла 1</div>
+        </div>
+        <div class="preset-card cool" id="presetSummer" onclick="applyPreset('summer')">
+            <div class="preset-name">Лето 18°</div>
+            <div class="preset-desc">Охлажд. + Вент. 3</div>
+        </div>
+        <div class="preset-card" id="presetOff" onclick="applyPreset('off')">
+            <div class="preset-name">Выключить</div>
+            <div class="preset-desc">Остановить всё</div>
+        </div>
+    </div>
+
+    <div class="toast-bar">
+        <span id="statusLog">Готов к отправке команд</span>
+        <span id="modeBadge" style="color: var(--accent);">TG WebApp</span>
+    </div>
+
+    <!-- Настройки прямого Bot API (если открыто вне кнопки KeyboardButton) -->
+    <div class="modal" id="settingsModal">
+        <div class="modal-card">
+            <h3>Настройка прямого канала (Без сервера)</h3>
+            <p>Если Mini App открыто через меню бота или прямую ссылку, укажите токен бота и ваш Chat ID — команды будут уходить напрямую в Telegram API.</p>
+            <input type="text" id="inpBotToken" placeholder="BOT_TOKEN (123456:ABC...)">
+            <input type="number" id="inpChatId" placeholder="ALLOWED_CHAT_ID (например 512345678)">
+            <div class="modal-actions">
+                <button class="btn-secondary" onclick="closeSettings()">Закрыть</button>
+                <button class="btn-primary" onclick="saveSettings()">Сохранить</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+        if (tg) {
+            tg.ready();
+            tg.expand();
+            tg.setHeaderColor('#0f1012');
+            tg.setBackgroundColor('#0f1012');
+        }
+
+        // Состояние интерфейса
+        const state = {
+            hvacPower: false,
+            targetTemp: 22.0,
+            cabinTemp: 20.0,
+            steeringHeat: 0,
+            seatMode: 'heat', // 'heat' | 'vent'
+            seatHeat: { fl: 0, fr: 0, rl: 0, rr: 0 },
+            seatVent: { fl: 0, fr: 0 },
+            defrostFront: false,
+            defrostRear: false,
+            activePreset: null
+        };
+
+        // Отправка JSON-команды в Zeekr 7X
+        async function sendCommand(payloadObj) {
+            const jsonStr = JSON.stringify(payloadObj);
+            logStatus('Отправка: ' + payloadObj.cmd);
+
+            if (tg && tg.HapticFeedback) {
+                tg.HapticFeedback.impactOccurred('light');
+            }
+
+            const savedToken = localStorage.getItem('zeekr_bot_token');
+            const savedChatId = localStorage.getItem('zeekr_chat_id');
+
+            // Вариант 1: прямой вызов Telegram Bot API (работает из любого режима Mini App)
+            if (savedToken && savedChatId) {
+                try {
+                    const resp = await fetch(`https://api.telegram.org/bot${savedToken}/sendMessage`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            chat_id: Number(savedChatId),
+                            text: jsonStr,
+                            disable_notification: true
+                        })
+                    });
+                    if (resp.ok) {
+                        logStatus('Доставлено в бот: ' + payloadObj.cmd);
+                    } else {
+                        logStatus('Ошибка Bot API: HTTP ' + resp.status);
+                    }
+                } catch (e) {
+                    logStatus('Ошибка сети: ' + e.message);
+                }
+                return;
+            }
+
+            // Вариант 2: штатный tg.sendData (если открыто через KeyboardButton)
+            if (tg && typeof tg.sendData === 'function') {
+                try {
+                    tg.sendData(jsonStr);
+                    logStatus('Передано через WebApp: ' + payloadObj.cmd);
+                } catch (e) {
+                    logStatus('Нажмите "⚙ Бот" и укажите токен');
+                }
+            } else {
+                logStatus('Нажмите "⚙ Бот" для ввода токена');
+            }
+        }
+
+        function togglePower() {
+            state.hvacPower = !state.hvacPower;
+            state.activePreset = null;
+            render();
+            sendCommand({ cmd: 'hvac_power', value: state.hvacPower });
+        }
+
+        function changeTemp(delta) {
+            state.targetTemp = Math.min(30.0, Math.max(16.0, +(state.targetTemp + delta).toFixed(1)));
+            state.hvacPower = true;
+            state.activePreset = null;
+            render();
+            sendCommand({ cmd: 'set_temp', value: state.targetTemp });
+        }
+
+        function cycleSteering() {
+            state.steeringHeat = (state.steeringHeat + 1) % 4;
+            state.activePreset = null;
+            render();
+            sendCommand({ cmd: 'steering_heat', value: state.steeringHeat });
+        }
+
+        function toggleSeatMode() {
+            state.seatMode = state.seatMode === 'heat' ? 'vent' : 'heat';
+            render();
+        }
+
+        function cycleSeat(seat) {
+            state.activePreset = null;
+            if (state.seatMode === 'vent' && (seat === 'fl' || seat === 'fr')) {
+                state.seatVent[seat] = (state.seatVent[seat] + 1) % 4;
+                if (state.seatVent[seat] > 0) state.seatHeat[seat] = 0;
+                render();
+                sendCommand({ cmd: 'seat_vent', seat: seat, value: state.seatVent[seat] });
+            } else {
+                state.seatHeat[seat] = (state.seatHeat[seat] + 1) % 4;
+                if (state.seatHeat[seat] > 0 && state.seatVent[seat] !== undefined) {
+                    state.seatVent[seat] = 0;
+                }
+                render();
+                sendCommand({ cmd: 'seat_heat', seat: seat, value: state.seatHeat[seat] });
+            }
+        }
+
+        function toggleFrontSeatsQuick() {
+            const anyOn = state.seatHeat.fl > 0 || state.seatHeat.fr > 0;
+            const nextLevel = anyOn ? 0 : 2;
+            state.seatHeat.fl = nextLevel;
+            state.seatHeat.fr = nextLevel;
+            render();
+            sendCommand({ cmd: 'seat_heat', seat: 'fl', value: nextLevel });
+            setTimeout(() => sendCommand({ cmd: 'seat_heat', seat: 'fr', value: nextLevel }), 250);
+        }
+
+        function toggleDefrostFront() {
+            state.defrostFront = !state.defrostFront;
+            state.activePreset = null;
+            render();
+            sendCommand({ cmd: 'defrost_front', value: state.defrostFront });
+        }
+
+        function toggleDefrostRear() {
+            state.defrostRear = !state.defrostRear;
+            state.activePreset = null;
+            render();
+            sendCommand({ cmd: 'defrost_rear', value: state.defrostRear });
+        }
+
+        function applyPreset(name) {
+            state.activePreset = name;
+            if (name === 'winter') {
+                state.hvacPower = true;
+                state.targetTemp = 23.0;
+                state.steeringHeat = 3;
+                state.seatHeat = { fl: 3, fr: 3, rl: 0, rr: 0 };
+                state.seatVent = { fl: 0, fr: 0 };
+                state.defrostFront = true;
+            } else if (name === 'comfort') {
+                state.hvacPower = true;
+                state.targetTemp = 21.5;
+                state.steeringHeat = 1;
+                state.seatHeat = { fl: 1, fr: 1, rl: 0, rr: 0 };
+                state.seatVent = { fl: 0, fr: 0 };
+                state.defrostFront = false;
+            } else if (name === 'summer') {
+                state.hvacPower = true;
+                state.targetTemp = 18.0;
+                state.steeringHeat = 0;
+                state.seatHeat = { fl: 0, fr: 0, rl: 0, rr: 0 };
+                state.seatVent = { fl: 3, fr: 3 };
+                state.defrostFront = false;
+            } else if (name === 'off') {
+                state.hvacPower = false;
+                state.steeringHeat = 0;
+                state.seatHeat = { fl: 0, fr: 0, rl: 0, rr: 0 };
+                state.seatVent = { fl: 0, fr: 0 };
+                state.defrostFront = false;
+                state.defrostRear = false;
+            }
+            render();
+            sendCommand({ cmd: 'preset', value: name });
+        }
+
+        function sendPing() {
+            sendCommand({ cmd: 'ping' });
+            pollLastTelemetryFromBot();
+        }
+
+        // Чтение последнего STATE_JSON из истории бота
+        async function pollLastTelemetryFromBot() {
+            const savedToken = localStorage.getItem('zeekr_bot_token');
+            if (!savedToken) return;
+            try {
+                const resp = await fetch(`https://api.telegram.org/bot${savedToken}/getUpdates?limit=15`);
+                const data = await resp.json();
+                if (!data.ok || !data.result) return;
+                for (let i = data.result.length - 1; i >= 0; i--) {
+                    const msg = data.result[i].message;
+                    if (msg && msg.text && msg.text.startsWith('STATE_JSON:')) {
+                        const t = JSON.parse(msg.text.replace('STATE_JSON:', ''));
+                        applyTelemetry(t);
+                        break;
+                    }
+                }
+            } catch (_) {}
+        }
+
+        function applyTelemetry(t) {
+            if (typeof t.hvacPower === 'boolean') state.hvacPower = t.hvacPower;
+            if (typeof t.targetTemp === 'number') state.targetTemp = t.targetTemp;
+            if (typeof t.cabinTemp === 'number') state.cabinTemp = t.cabinTemp;
+            if (typeof t.steeringHeat === 'number') state.steeringHeat = t.steeringHeat;
+            if (typeof t.seatHeatFl === 'number') state.seatHeat.fl = t.seatHeatFl;
+            if (typeof t.seatHeatFr === 'number') state.seatHeat.fr = t.seatHeatFr;
+            if (typeof t.seatHeatRl === 'number') state.seatHeat.rl = t.seatHeatRl;
+            if (typeof t.seatHeatRr === 'number') state.seatHeat.rr = t.seatHeatRr;
+            if (typeof t.seatVentFl === 'number') state.seatVent.fl = t.seatVentFl;
+            if (typeof t.seatVentFr === 'number') state.seatVent.fr = t.seatVentFr;
+            if (typeof t.defrostFront === 'boolean') state.defrostFront = t.defrostFront;
+            if (typeof t.defrostRear === 'boolean') state.defrostRear = t.defrostRear;
+            if (typeof t.batterySoc === 'number' && typeof t.voltage12v === 'number') {
+                document.getElementById('batInfo').textContent = `🔋 ${t.batterySoc}% · 12V ${t.voltage12v.toFixed(1)}V`;
+            }
+            render();
+        }
+
+        function render() {
+            // Климат питание
+            const btnPower = document.getElementById('btnPower');
+            btnPower.classList.toggle('active', state.hvacPower);
+            document.getElementById('lblPower').textContent = state.hvacPower ? 'Вкл' : 'Выкл';
+
+            // Температура
+            document.getElementById('targetTemp').textContent =
+                Number.isInteger(state.targetTemp) ? `${state.targetTemp}°` : `${state.targetTemp.toFixed(1)}°`;
+            document.getElementById('cabinTempBadge').textContent = `${state.cabinTemp.toFixed(1)}°`;
+
+            // Режим кресел
+            document.getElementById('seatModePill').textContent =
+                state.seatMode === 'heat' ? 'Кресла: Подогрев ⇄' : 'Кресла: Вентиляция ⇄';
+
+            // Руль
+            const btnSteering = document.getElementById('btnSteering');
+            btnSteering.classList.toggle('active', state.steeringHeat > 0);
+            document.getElementById('lblSteering').textContent = state.steeringHeat > 0 ? `Ур. ${state.steeringHeat}` : 'Выкл';
+            const hsSteering = document.getElementById('hsSteering');
+            hsSteering.setAttribute('stroke', state.steeringHeat > 0 ? '#e59a54' : '#4b5563');
+            document.getElementById('txtSteering').textContent = `⊕${state.steeringHeat}`;
+
+            // Стёкла
+            document.getElementById('btnDefFront').classList.toggle('active', state.defrostFront);
+            document.getElementById('lblDefFront').textContent = state.defrostFront ? 'Вкл' : 'Выкл';
+            document.getElementById('hsDefFront').setAttribute('stroke', state.defrostFront ? '#e59a54' : '#4b5563');
+
+            document.getElementById('btnDefRear').classList.toggle('active', state.defrostRear);
+            document.getElementById('lblDefRear').textContent = state.defrostRear ? 'Вкл' : 'Выкл';
+            document.getElementById('hsDefRear').setAttribute('stroke', state.defrostRear ? '#e59a54' : '#4b5563');
+
+            // Сиденья на схеме
+            updateSeatSvg('fl', state.seatHeat.fl, state.seatVent.fl);
+            updateSeatSvg('fr', state.seatHeat.fr, state.seatVent.fr);
+            updateSeatSvg('rl', state.seatHeat.rl, 0);
+            updateSeatSvg('rr', state.seatHeat.rr, 0);
+
+            const maxSeat = Math.max(state.seatHeat.fl, state.seatHeat.fr, state.seatVent.fl, state.seatVent.fr);
+            const btnSeats = document.getElementById('btnSeatsAll');
+            btnSeats.classList.toggle('active', maxSeat > 0);
+            document.getElementById('lblSeats').textContent = maxSeat > 0 ? `Активно` : 'Выкл';
+
+            // Пресеты
+            document.getElementById('presetWinter').classList.toggle('selected', state.activePreset === 'winter');
+            document.getElementById('presetComfort').classList.toggle('selected', state.activePreset === 'comfort');
+            document.getElementById('presetSummer').classList.toggle('selected', state.activePreset === 'summer');
+            document.getElementById('presetOff').classList.toggle('selected', state.activePreset === 'off');
+
+            // Режим подключения
+            const hasDirect = Boolean(localStorage.getItem('zeekr_bot_token'));
+            document.getElementById('modeBadge').textContent = hasDirect ? 'Direct Bot API' : 'TG WebApp';
+        }
+
+        function updateSeatSvg(code, heat, vent) {
+            const cap = code.charAt(0).toUpperCase() + code.slice(1);
+            const rect = document.getElementById('hsSeat' + cap);
+            const txt = document.getElementById('txtSeat' + cap);
+            if (vent > 0) {
+                rect.setAttribute('stroke', '#4da6ff');
+                rect.setAttribute('fill', 'rgba(77, 166, 255, 0.2)');
+                txt.textContent = `❄${vent}`;
+                txt.setAttribute('fill', '#4da6ff');
+            } else if (heat > 0) {
+                rect.setAttribute('stroke', '#e59a54');
+                rect.setAttribute('fill', 'rgba(229, 154, 84, 0.22)');
+                txt.textContent = `♨${heat}`;
+                txt.setAttribute('fill', '#e59a54');
+            } else {
+                rect.setAttribute('stroke', '#4b5563');
+                rect.setAttribute('fill', '#22252c');
+                txt.textContent = '0';
+                txt.setAttribute('fill', '#9ca3af');
+            }
+        }
+
+        function logStatus(text) {
+            document.getElementById('statusLog').textContent = text;
+        }
+
+        function openSettings() {
+            document.getElementById('inpBotToken').value = localStorage.getItem('zeekr_bot_token') || '';
+            document.getElementById('inpChatId').value = localStorage.getItem('zeekr_chat_id') || '';
+            document.getElementById('settingsModal').classList.add('open');
+        }
+
+        function closeSettings() {
+            document.getElementById('settingsModal').classList.remove('open');
+        }
+
+        function saveSettings() {
+            const token = document.getElementById('inpBotToken').value.trim();
+            const chatId = document.getElementById('inpChatId').value.trim();
+            if (token) localStorage.setItem('zeekr_bot_token', token);
+            else localStorage.removeItem('zeekr_bot_token');
+            if (chatId) localStorage.setItem('zeekr_chat_id', chatId);
+            else localStorage.removeItem('zeekr_chat_id');
+            closeSettings();
+            render();
+            logStatus('Настройки сохранены');
+        }
+
+        render();
+    </script>
+</body>
+</html>
